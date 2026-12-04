@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Wash Site</title>
+<style>
+  :root {
+    --nav-w: 270px;
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --text: #1d2433;
+    --muted: #6b7385;
+    --accent: #2f5bea;
+    --accent-soft: #e8edfd;
+    --line: #e3e6ec;
+    --nav-bg: #14192b;
+    --nav-text: #c9cee0;
+    --nav-hover: #232a45;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+
+  /* ---------- Top bar (holds the menu button) ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 12px;
+    height: 56px; padding: 0 16px;
+    background: var(--surface); border-bottom: 1px solid var(--line);
+  }
+  .menu-btn {
+    width: 40px; height: 40px; border: 0; border-radius: 10px;
+    background: transparent; color: var(--text); cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .menu-btn:hover { background: var(--accent-soft); }
+  .menu-btn svg { width: 24px; height: 24px; }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 30;
+    width: min(var(--nav-w), 85vw);
+    background: var(--nav-bg); color: var(--nav-text);
+    display: flex; flex-direction: column;
+    transform: translateX(-100%);            /* hidden off-screen to the left */
+    transition: transform .3s ease;
+    overflow-y: auto;
+  }
+  .sidebar.open { transform: translateX(0); }  /* slides in from the left */
+
+  .sidebar-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 20px; font-weight: 700; font-size: 1.1rem; color: #fff;
+  }
+  .close-btn {
+    width: 36px; height: 36px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--nav-text); font-size: 1.5rem; cursor: pointer;
+  }
+  .close-btn:hover { background: var(--nav-hover); }
+
+  .sidebar nav { padding: 8px 12px; flex: 1; }
+  .sidebar a {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; margin-bottom: 4px; border-radius: 10px;
+    color: inherit; text-decoration: none; font-size: .98rem;
+  }
+  .sidebar a:hover { background: var(--nav-hover); color: #fff; }
+  .sidebar a.active { background: var(--accent); color: #fff; }
+  .sidebar a svg { width: 20px; height: 20px; flex: none; }
+  .sidebar-foot { padding: 16px 20px; font-size: .85rem; border-top: 1px solid var(--nav-hover); }
+
+  /* ---------- Dark overlay (phones & tablets) ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20;
+    background: rgba(10, 14, 28, .5);
+    opacity: 0; pointer-events: none; transition: opacity .3s ease;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+
+  /* ---------- Page content ---------- */
+  main { padding: 24px 16px 48px; max-width: 1000px; transition: margin-left .3s ease; }
+
+  /* ---------- Tablets (≥ 600px): slightly wider padding ---------- */
+  @media (min-width: 600px) {
+    main { padding: 32px 32px; }
+  }
+
+  /* ---------- Laptops (≥ 1024px): sidebar stays visible, no overlay ---------- */
+  @media (min-width: 1024px) {
+    .sidebar { transform: translateX(0); }
+    .sidebar.collapsed { transform: translateX(-100%); }
+    .overlay { display: none; }
+    .close-btn { display: none; }
+    body.nav-pinned main,
+    body.nav-pinned .topbar { margin-left: var(--nav-w); }
+    main, .topbar { transition: margin-left .3s ease; }
+  }
+
+  /* ---------- Language switcher ---------- */
+  .lang-switch { margin-left: auto; display: flex; gap: 4px; padding: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+  .lang-switch button {
+    border: 0; background: transparent; color: var(--muted); cursor: pointer;
+    padding: 6px 10px; border-radius: 7px; font: inherit; font-size: .85rem; font-weight: 600;
+  }
+  .lang-switch button:hover { color: var(--text); }
+  .lang-switch button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+
+  /* ---------- Home page design ---------- */
+  .hero {
+    position: relative; overflow: hidden;
+    padding: 40px 24px; border-radius: 20px; color: #fff;
+    background: linear-gradient(135deg, #2f5bea 0%, #1b3aa8 55%, #14192b 100%);
+    box-shadow: 0 12px 32px rgba(47, 91, 234, .25);
+  }
+  .hero h1 { position: relative; font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.1; margin-bottom: 14px; letter-spacing: -.02em; }
+  .hero .lead { position: relative; max-width: 600px; font-size: clamp(1rem, 2.4vw, 1.2rem); line-height: 1.6; color: #dfe6ff; }
+  .bubble { position: absolute; border-radius: 50%; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); animation: float 7s ease-in-out infinite; }
+  .b1 { width: 120px; height: 120px; right: -20px; top: -30px; }
+  .b2 { width: 60px; height: 60px; right: 110px; bottom: 20px; animation-delay: -2s; }
+  .b3 { width: 32px; height: 32px; right: 40px; bottom: 70px; animation-delay: -4s; }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+
+  .cards { display: grid; gap: 16px; margin-top: 20px; grid-template-columns: 1fr; }
+  .card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px;
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 10px 24px rgba(20, 25, 43, .08); }
+  .card .icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); margin-bottom: 14px; }
+  .card .icon svg { width: 22px; height: 22px; }
+  .card h2 { font-size: 1.05rem; margin-bottom: 6px; }
+  .card p { color: var(--muted); line-height: 1.6; font-size: .95rem; }
+
+  .closing {
+    margin-top: 20px; padding: 22px 24px; border-radius: 16px;
+    background: var(--accent-soft); border-left: 5px solid var(--accent);
+    font-weight: 600; line-height: 1.6; color: var(--text);
+  }
+
+  @media (min-width: 600px) {
+    .hero { padding: 56px 40px; }
+    .cards { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) { .bubble { animation: none; } .card { transition: none; } }
+
+  /* ---------- Reviews page ---------- */
+  .rev-head h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); letter-spacing: -.02em; margin-bottom: 8px; }
+  .rev-head p { color: var(--muted); line-height: 1.6; }
+  .summary {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap; width: fit-content; max-width: 100%;
+    margin: 18px 0 24px; padding: 14px 18px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  }
+  .avg { font-size: 2rem; font-weight: 800; line-height: 1; }
+  .stars { color: #f5a623; letter-spacing: 2px; white-space: nowrap; }
+  .summary .count { color: var(--muted); font-size: .9rem; }
+  .rev-grid { columns: 1; column-gap: 16px; }
+  .rev {
+    break-inside: avoid; margin-bottom: 16px; padding: 18px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  }
+  .rev-top { display: flex; align-items: center; gap: 12px; }
+  .avatar {
+    width: 40px; height: 40px; flex: none; border-radius: 50%;
+    display: grid; place-items: center; font-weight: 700; color: #fff;
+    background: hsl(var(--h) 55% 46%);
+  }
+  .rev-name { font-weight: 600; font-size: .95rem; }
+  .rev-date { font-size: .8rem; color: var(--muted); }
+  .rev-top .stars { margin-left: auto; font-size: .9rem; letter-spacing: 1px; }
+  .rev p { margin-top: 10px; line-height: 1.6; font-size: .95rem; }
+  @media (min-width: 600px) { .rev-grid { columns: 2; } }
+
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar, .overlay, main, .topbar { transition: none; }
+  }
+</style>
+</head>
+<body class="nav-pinned">
+
+  <header class="topbar">
+    <button class="menu-btn" id="menuBtn" aria-label="Toggle menu" data-i18n-aria="toggleMenu" aria-controls="sidebar" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <strong data-i18n="brand">My Website</strong>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="uz" aria-pressed="false">UZ</button>
+      <button type="button" data-lang="ru" aria-pressed="false">RU</button>
+    </div>
+  </header>
+
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation" data-i18n-aria="mainNav">
+    <div class="sidebar-head">
+      <span data-i18n="brand">My Website</span>
+      <button class="close-btn" id="closeBtn" aria-label="Close menu" data-i18n-aria="closeMenu">&times;</button>
+    </div>
+    <nav>
+      <a href="#home" class="active" data-view="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span data-i18n="home">Home</span>
+      </a>
+      <a href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <span data-i18n="about">About</span>
+      </a>
+      <a href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>
+        <span data-i18n="prices">Prices</span>
+      </a>
+      <a href="#reviews" data-view="reviews">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>
+        <span data-i18n="reviews">Reviews</span>
+      </a>
+      <a href="#">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+        <span data-i18n="contact">Contact</span>
+      </a>
+    </nav>
+    <div class="sidebar-foot">&copy; 2026 <span data-i18n="brand">My Website</span></div>
+  </aside>
+
+  <div class="overlay" id="overlay"></div>
+
+  <main>
+    <div class="view" id="view-home">
+    <section class="hero">
+      <span class="bubble b1"></span><span class="bubble b2"></span><span class="bubble b3"></span>
+      <h1 data-i18n="welcome">Welcome</h1>
+      <p class="lead" data-s="1"></p>
+    </section>
+
+    <section class="cards">
+      <article class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></div><h2 data-i18n="t1">Works on every device</h2><p data-s="2"></p></article>
+      <article class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg></div><h2 data-i18n="t2">Three languages</h2><p data-s="3"></p></article>
+      <article class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div><h2 data-i18n="t3">Fast to navigate</h2><p data-s="4"></p></article>
+      <article class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg></div><h2 data-i18n="t4">Clear on any screen</h2><p data-s="5"></p></article>
+    </section>
+
+    <section class="closing"><p data-s="6"></p></section>
+    </div>
+
+    <div class="view" id="view-reviews" hidden>
+      <header class="rev-head">
+        <h1 data-i18n="reviewsTitle">What our customers say</h1>
+        <p data-i18n="reviewsSub"></p>
+        <div class="summary">
+          <span class="avg" id="avg"></span>
+          <span class="stars" id="avgStars" aria-hidden="true"></span>
+          <span class="count" id="count"></span>
+        </div>
+      </header>
+      <div class="rev-grid" id="revGrid"></div>
+    </div>
+  </main>
+
+<script>
+  const sidebar  = document.getElementById('sidebar');
+  const overlay  = document.getElementById('overlay');
+  const menuBtn  = document.getElementById('menuBtn');
+  const closeBtn = document.getElementById('closeBtn');
+  const desktop  = window.matchMedia('(min-width: 1024px)');
+
+  function setOpen(open) {
+    if (desktop.matches) {
+      // Laptop: collapse / expand the pinned sidebar
+      sidebar.classList.toggle('collapsed', !open);
+      document.body.classList.toggle('nav-pinned', open);
+    } else {
+      // Phone / tablet: slide-in drawer with overlay
+      sidebar.classList.toggle('open', open);
+      overlay.classList.toggle('show', open);
+      document.body.style.overflow = open ? 'hidden' : '';
+    }
+    menuBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  function isOpen() {
+    return desktop.matches ? !sidebar.classList.contains('collapsed')
+                           : sidebar.classList.contains('open');
+  }
+
+  menuBtn.addEventListener('click', () => setOpen(!isOpen()));
+  closeBtn.addEventListener('click', () => setOpen(false));
+  overlay.addEventListener('click', () => setOpen(false));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !desktop.matches) setOpen(false); });
+
+  // Close the drawer after tapping a link on small screens
+  sidebar.querySelectorAll('a').forEach(a =>
+    a.addEventListener('click', () => { if (!desktop.matches) setOpen(false); }));
+
+  // Reset state when the screen size crosses the laptop breakpoint
+  desktop.addEventListener('change', () => {
+    sidebar.classList.remove('open', 'collapsed');
+    overlay.classList.remove('show');
+    document.body.style.overflow = '';
+    document.body.classList.toggle('nav-pinned', desktop.matches);
+    menuBtn.setAttribute('aria-expanded', String(desktop.matches));
+  });
+  menuBtn.setAttribute('aria-expanded', String(desktop.matches));
+
+  /* ---------- Translations (English / Uzbek / Russian) ---------- */
+  const translations = {
+    en: {
+      brand: 'My Website', home: 'Home', about: 'About', reviews: 'Reviews',
+      prices: 'Prices', contact: 'Contact', welcome: 'Welcome',
+      intro: "This car wash website stands out from other car wash sites because it is clean, fast and easy to use. The menu slides in from the left on phones, tablets and laptops, so every visitor can navigate comfortably on any device. The whole site can be read in English, Uzbek or Russian with a single button. The simple layout and clear links help customers reach the Prices and Contact pages within seconds. Instead of feeling cluttered on a small screen, it stays clear and simple on every device. Overall, it shows real care for customers and sets a high standard for car wash websites.",
+      t1: 'Works on every device',
+      t2: 'Three languages',
+      t3: 'Fast to navigate',
+      t4: 'Clear on any screen',
+      reviewsTitle: "What our customers say",
+      reviewsSub: "Honest words from people who washed their cars with us.",
+      reviewsCount: "reviews",
+      toggleMenu: 'Toggle menu', closeMenu: 'Close menu', mainNav: 'Main navigation'
+    },
+    uz: {
+      brand: 'Mening saytim', home: 'Bosh sahifa', about: 'Biz haqimizda', reviews: 'Sharhlar',
+      prices: 'Narxlar', contact: 'Aloqa', welcome: 'Xush kelibsiz',
+      intro: "Bu avtomoyka sayti boshqa avtomoyka saytlaridan ajralib turadi, chunki u toza, tez va foydalanishga qulay. Menyu telefon, planshet va noutbuklarda chap tomondan chiqadi, shuning uchun har bir foydalanuvchi istalgan qurilmada qulay harakatlana oladi. Saytni bitta tugmani bosib ingliz, o'zbek yoki rus tilida o'qish mumkin. Oddiy dizayn va tushunarli havolalar mijozlarga «Narxlar» va «Aloqa» sahifalariga bir necha soniyada o'tishga yordam beradi. Kichik ekranda chalkash bo'lib qolmasdan, u har bir qurilmada aniq va sodda ko'rinadi. Umuman olganda, u mijozlarga haqiqiy g'amxo'rlikni ko'rsatadi va avtomoyka saytlari uchun yuqori standartni belgilaydi.",
+      t1: 'Har qanday qurilmada ishlaydi',
+      t2: 'Uch tilda',
+      t3: 'Tez navigatsiya',
+      t4: 'Har qanday ekranda aniq',
+      reviewsTitle: "Mijozlarimiz nima deydi",
+      reviewsSub: "Mashinasini bizda yuvgan odamlarning samimiy fikrlari.",
+      reviewsCount: "ta sharh",
+      toggleMenu: 'Menyuni ochish yoki yopish', closeMenu: 'Menyuni yopish', mainNav: 'Asosiy navigatsiya'
+    },
+    ru: {
+      brand: 'Мой сайт', home: 'Главная', about: 'О нас', reviews: 'Отзывы',
+      prices: 'Цены', contact: 'Контакты', welcome: 'Добро пожаловать',
+      intro: "Этот сайт автомойки выделяется среди других сайтов автомоек, потому что он чистый, быстрый и удобный. Меню выезжает слева на телефонах, планшетах и ноутбуках, поэтому каждому посетителю удобно пользоваться сайтом на любом устройстве. Весь сайт можно читать на английском, узбекском или русском языке, нажав одну кнопку. Простой дизайн и понятные ссылки помогают клиентам за несколько секунд перейти на страницы «Цены» и «Контакты». Вместо того чтобы выглядеть перегруженным на маленьком экране, он остаётся ясным и простым на любом устройстве. В целом сайт показывает настоящую заботу о клиентах и задаёт высокий стандарт для сайтов автомоек.",
+      t1: 'Работает на любом устройстве',
+      t2: 'Три языка',
+      t3: 'Быстрая навигация',
+      t4: 'Чётко на любом экране',
+      reviewsTitle: "Что говорят наши клиенты",
+      reviewsSub: "Честные отзывы людей, которые мыли у нас свои машины.",
+      reviewsCount: "отзывов",
+      toggleMenu: 'Переключить меню', closeMenu: 'Закрыть меню', mainNav: 'Основная навигация'
+    }
+  };
+
+  /* ---------- Reviews (sample text: replace with your real customer reviews) ---------- */
+  const reviewsData = [
+  {
+    "name": "Jasur",
+    "date": "28.11.2026",
+    "stars": 5,
+    "en": "Best wash in the area. My car looked brand new and the staff were really polite.",
+    "uz": "Hududdagi eng yaxshi moyka. Mashinam yangidek bo'lib qoldi, xodimlar ham juda xushmuomala.",
+    "ru": "Лучшая мойка в районе. Машина как новая, а сотрудники очень вежливые."
+  },
+  {
+    "name": "Malika",
+    "date": "24.11.2026",
+    "stars": 5,
+    "en": "Quick and clean. I was in and out in 20 minutes, and the interior smells great.",
+    "uz": "Tez va toza. 20 daqiqada chiqib ketdim, salon hidi ham juda yoqimli.",
+    "ru": "Быстро и чисто. Уложилась в 20 минут, а в салоне приятно пахнет."
+  },
+  {
+    "name": "Dilshod",
+    "date": "19.11.2026",
+    "stars": 3,
+    "en": "Good wash overall, but there was a queue on Saturday. Better to come on a weekday.",
+    "uz": "Umuman yaxshi yuvishdi, lekin shanba kuni navbat bor edi. Ish kunlari kelgan ma'qul.",
+    "ru": "В целом хорошо помыли, но в субботу была очередь. Лучше приезжать в будни."
+  },
+  {
+    "name": "Aziza",
+    "date": "15.11.2026",
+    "stars": 5,
+    "en": "I come every week. The price is fair and they never forget the wheels.",
+    "uz": "Har hafta kelaman. Narxi o'rinli, g'ildiraklarni ham hech qachon unutishmaydi.",
+    "ru": "Езжу каждую неделю. Цена честная, и про колёса они никогда не забывают."
+  },
+  {
+    "name": "Sardor",
+    "date": "10.11.2026",
+    "stars": 5,
+    "en": "Great service and very attentive workers. They even cleaned the door edges that most places skip.",
+    "uz": "Ajoyib xizmat, ishchilar juda e'tiborli. Boshqa joylar o'tkazib yuboradigan eshik chetlarini ham tozalashdi.",
+    "ru": "Отличный сервис, работники очень внимательные. Даже протёрли края дверей, которые обычно пропускают."
+  },
+  {
+    "name": "Bobur",
+    "date": "06.11.2026",
+    "stars": 3,
+    "en": "The car came out clean, but the interior was a bit damp. Fine for the price, though.",
+    "uz": "Mashina toza chiqdi, lekin salon biroz nam qolgan edi. Narxiga ko'ra yomon emas.",
+    "ru": "Машина чистая, но салон остался немного влажным. За такую цену нормально."
+  },
+  {
+    "name": "Nodira",
+    "date": "02.11.2026",
+    "stars": 5,
+    "en": "Friendly team and a very clean waiting area. My kids loved the colourful foam.",
+    "uz": "Do'stona jamoa va juda toza kutish zali. Bolalarim rangli ko'pikni yaxshi ko'rishdi.",
+    "ru": "Дружная команда и очень чистая зона ожидания. Детям понравилась цветная пена."
+  },
+  {
+    "name": "Kamola",
+    "date": "29.10.2026",
+    "stars": 5,
+    "en": "The staff explained everything before starting and were honest about the price. I'll be back.",
+    "uz": "Xodimlar boshlashdan oldin hamma narsani tushuntirishdi va narx haqida halol gapirishdi. Yana kelaman.",
+    "ru": "Сотрудники всё объяснили до начала и честно назвали цену. Приеду ещё."
+  },
+  {
+    "name": "Rustam",
+    "date": "25.10.2026",
+    "stars": 4,
+    "en": "Decent wash. Nothing special, but nothing to complain about either.",
+    "uz": "Yaxshi yuvish. Alohida narsa yo'q, lekin shikoyat ham yo'q.",
+    "ru": "Нормальная мойка. Ничего особенного, но и жаловаться не на что."
+  }
+];
+
+  const starText = n => '\u2605'.repeat(n) + '\u2606'.repeat(5 - n);
+
+  function renderReviews(lang) {
+    const grid = document.getElementById('revGrid');
+    grid.textContent = '';
+    reviewsData.forEach((r, i) => {
+      const card = document.createElement('article');
+      card.className = 'rev';
+      const top = document.createElement('div');
+      top.className = 'rev-top';
+      const av = document.createElement('div');
+      av.className = 'avatar';
+      av.style.setProperty('--h', (i * 47 + 210) % 360);
+      av.textContent = r.name[0];
+      const who = document.createElement('div');
+      const nm = document.createElement('div'); nm.className = 'rev-name'; nm.textContent = r.name;
+      const dt = document.createElement('div'); dt.className = 'rev-date'; dt.textContent = r.date;
+      who.append(nm, dt);
+      const st = document.createElement('span');
+      st.className = 'stars'; st.textContent = starText(r.stars);
+      st.setAttribute('aria-label', r.stars + ' / 5');
+      top.append(av, who, st);
+      const text = document.createElement('p');
+      text.textContent = r[lang] || r.en;
+      card.append(top, text);
+      grid.append(card);
+    });
+    const avg = reviewsData.reduce((sum, r) => sum + r.stars, 0) / reviewsData.length;
+    document.getElementById('avg').textContent = avg.toFixed(1);
+    document.getElementById('avgStars').textContent = starText(Math.round(avg));
+    document.getElementById('count').textContent = reviewsData.length + ' ' + (translations[lang] || translations.en).reviewsCount;
+  }
+
+  /* ---------- Page switching (Home / Reviews) ---------- */
+  function showView(name) {
+    if (!document.getElementById('view-' + name)) return;   // other links: do nothing yet
+    document.querySelectorAll('.view').forEach(v => { v.hidden = v.id !== 'view-' + name; });
+    document.querySelectorAll('.sidebar a[data-view]').forEach(a => a.classList.toggle('active', a.dataset.view === name));
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
+
+  const langButtons = document.querySelectorAll('.lang-switch button');
+
+  function setLang(lang) {
+    const t = translations[lang] || translations.en;
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t[el.dataset.i18n]; });
+    const sentences = t.intro.split(/(?<=[.!?])\s+/);
+    document.querySelectorAll('[data-s]').forEach(el => { el.textContent = sentences[el.dataset.s - 1] || ''; });
+    renderReviews(lang);
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t[el.dataset.i18nAria]));
+    langButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+    try { localStorage.setItem('lang', lang); } catch (e) {}
+  }
+
+  langButtons.forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+
+  // Remember the visitor's choice
+  let saved = 'en';
+  try { saved = localStorage.getItem('lang') || 'en'; } catch (e) {}
+  setLang(translations[saved] ? saved : 'en');
+  showView(location.hash.slice(1));
+</script>
+</body>
+</html>
